@@ -14,7 +14,15 @@ from uuid import uuid4
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from .schema import INSTRUMENT, SCHEMAS, STATUS, archive_row, normalize, partition_value
+from .schema import (
+    INSTRUMENT,
+    SCHEMAS,
+    STATUS,
+    archive_row,
+    normalize,
+    partition_value,
+    trading_date,
+)
 
 LOG = logging.getLogger(__name__)
 GIB = 2**30
@@ -159,6 +167,7 @@ class Intake:
         self.catalogue = {}
         self.session_date = None
         self.tick_date = None
+        self._last_raw_tick_day = None
         self.seen = set()
         self.seen_total = set()
         self.received = self.written = self.dropped = self.peak = 0
@@ -178,22 +187,19 @@ class Intake:
             self.received += 1
             self.last_receive_ns = received_ns
             symbol = raw.get("InstrumentID")
-            if symbol:
-                self.seen.add(symbol)
-                self.seen_total.add(symbol)
-            raw_day = raw.get("TradingDay")
-            if (
-                isinstance(raw_day, str)
-                and len(raw_day) == 8
-                and raw_day.isascii()
-                and raw_day.isdigit()
-                and (not self.tick_date or raw_day > self.tick_date)
-            ):
-                self.tick_date = raw_day
-                self.changed.set()
-            metadata = self.catalogue.get((raw.get("ExchangeID") or "", symbol))
+            exchange = raw.get("ExchangeID") or ""
+            metadata = self.catalogue.get((exchange, symbol))
             if metadata is None:
                 metadata = self.catalogue.get(symbol, {})
+            if symbol:
+                self.seen.add(symbol)
+                self.seen_total.add((exchange or metadata.get("ExchangeID"), symbol))
+            raw_day = raw.get("TradingDay")
+            if raw_day != self._last_raw_tick_day:
+                self._last_raw_tick_day = raw_day
+                if trading_date(raw_day) and (self.tick_date is None or raw_day > self.tick_date):
+                    self.tick_date = raw_day
+                    self.changed.set()
             envelope = ("ticks", (raw, received_ns, self.sequence, metadata, self.session_date))
             try:
                 self.queue.put_nowait(envelope)

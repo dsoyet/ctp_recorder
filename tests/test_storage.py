@@ -59,6 +59,16 @@ def test_overflow_records_sequence_range_and_keeps_accepted_ticks():
     assert intake.take_drops() is None
 
 
+def test_invalid_trading_day_cannot_block_later_valid_day():
+    intake = Intake(4, "run")
+    intake.tick(dict(RAW, TradingDay="99999999"), NS)
+    assert intake.tick_date is None
+    intake.tick(RAW, NS)
+    intake.tick(dict(RAW, ExchangeID="SHFE", TradingDay="20261208"), NS)
+    assert intake.tick_date == "20261208"
+    assert intake.stats()["seen"] == 2
+
+
 def test_minimum_disk_stops_writes(tmp_path):
     store = ParquetStore(tmp_path, replace(SETTINGS, min_free_gib=10**6))
     intake = Intake(10, "run")
