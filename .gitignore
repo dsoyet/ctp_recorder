@@ -1,0 +1,15 @@
+.gitconfig
+.venv/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.env
+*.env
+credentials*
+config.toml
+market-data/
+.vntrader/

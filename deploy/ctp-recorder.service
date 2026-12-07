@@ -1,0 +1,27 @@
+[Unit]
+Description=Read-only CTP market data recorder
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=ctp-recorder
+Group=ctp-recorder
+StateDirectory=ctp-recorder
+LogsDirectory=ctp-recorder
+WorkingDirectory=/var/lib/ctp-recorder
+EnvironmentFile=/etc/ctp-recorder/credentials.env
+ExecStart=/opt/ctp-recorder/.venv/bin/ctp-recorder --config /etc/ctp-recorder/config.toml run
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=180
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/ctp-recorder/market-data
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,34 @@
+[ctp]
+md_front = "tcp://md.example.invalid:4001"
+td_front = "tcp://td.example.invalid:4002"
+broker_id = "0000"
+app_id = ""
+product_info = ""
+production = true
+user_env = "CTP_USER_ID"
+password_env = "CTP_PASSWORD"
+auth_env = "CTP_AUTH_CODE"
+
+[paths]
+# data = "/srv/ctp-recorder/market-data"
+# state = "/var/lib/ctp-recorder"
+# log = "/var/log/ctp-recorder"
+
+[discovery]
+exchanges = []
+products = []
+refresh_seconds = 900
+query_timeout_seconds = 90
+subscribe_batch = 100
+subscribe_interval_ms = 200
+ack_timeout_seconds = 15
+retry_seconds = 5
+max_attempts = 5
+
+[storage]
+queue_capacity = 100000
+batch_rows = 50000
+flush_seconds = 30
+zstd_level = 3
+warn_free_gib = 100
+min_free_gib = 20
