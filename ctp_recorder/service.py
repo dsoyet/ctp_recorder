@@ -388,6 +388,7 @@ def _record(controller, stop, store, controls):
     last_clock = monotonic()
     last_stats = {"received": 0, "written": 0, "instrument_status_drops": 0}
     last_sample = 0.0
+    stop_request = paths.state / "stop-request.json"
     low_disk = False
     journal("process_started")
     controller.open_gap(time_ns(), "startup")
@@ -488,6 +489,9 @@ def _record(controller, stop, store, controls):
                 now = monotonic()
                 controller.pump(now)
                 if now - last_sample >= HEARTBEAT_SECONDS:
+                    request = _load_status(stop_request)
+                    if request and request.get("run_id") == run_id:
+                        break
                     sample("running")
                     last_sample = now
                     if future and future.done():

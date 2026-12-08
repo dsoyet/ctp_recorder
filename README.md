@@ -47,6 +47,9 @@ sudo journalctl -u ctp-recorder.service -f
 
 ## Windows
 
+CS34 的长期录制使用 Windows 服务。安装、升级、密文转换和生产验收见
+[CS34 Windows 部署](docs/cs34-deployment.md)。以下命令适用于前台运行。
+
 在已安装 CPython 3.13 x64 的 PowerShell 中执行以下命令。venv 安装路径可放在项目目录，生产运行应使用上述配置和数据目录。
 
 ```powershell

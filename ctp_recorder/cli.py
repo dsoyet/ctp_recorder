@@ -4,10 +4,12 @@ import argparse
 import json
 import logging
 import math
+import os
 import signal
 import sys
 import tomllib
 from datetime import UTC, date, datetime
+from dataclasses import replace
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from threading import Event
@@ -15,6 +17,7 @@ from time import time_ns
 
 from .config import default_config, load
 from .reporting import dates, inspect, list_instruments, report
+from .storage import write_json
 
 LOG = logging.getLogger("ctp_recorder")
 
@@ -71,13 +74,38 @@ def _print(data):
     print(json.dumps(_safe_json(data), ensure_ascii=True, default=str, allow_nan=False))
 
 
+def _load_connection(config):
+    fields = ("md_front", "td_front", "broker_id", "app_id", "product_info", "production")
+    secrets = {
+        "user": config.ctp.user_env,
+        "password": config.ctp.password_env,
+        "auth_code": config.ctp.auth_env,
+    }
+    values = json.load(sys.stdin)
+    if (
+        not isinstance(values, dict)
+        or set(values) != set(fields) | set(secrets)
+        or type(values["production"]) is not bool
+        or any(type(values[key]) is not str for key in set(values) - {"production"})
+    ):
+        raise ValueError("Invalid encrypted CTP connection configuration")
+    ctp = replace(config.ctp, **{key: values[key] for key in fields})
+    ctp.validate()
+    for key, variable in secrets.items():
+        os.environ[variable] = values[key]
+    return replace(config, ctp=ctp)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="ctp-recorder")
     parser.add_argument("--config", type=Path, help="TOML config path")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("run", help="Start the recorder")
+    start = commands.add_parser("run", help="Start the recorder")
     validate = commands.add_parser("validate-config", help="Validate configuration")
     validate.add_argument("--check-credentials", action="store_true")
+    for command in (start, validate):
+        command.add_argument("--connection-stdin", action="store_true", help=argparse.SUPPRESS)
+    commands.add_parser("request-stop", help="Request a graceful stop of the current recorder")
     status = commands.add_parser("status", help="Read the last recorder heartbeat")
     status.add_argument("--subscriptions", action="store_true", help="Include per-symbol state")
     for command in ("list-instruments", "inspect-data", "report"):
@@ -96,6 +124,11 @@ def main(argv=None):
                 "validate-config",
             ),
         )
+        if getattr(args, "connection_stdin", False):
+            try:
+                config = _load_connection(config)
+            except (ValueError, UnicodeError):
+                raise ValueError("Invalid encrypted CTP connection configuration") from None
         if args.command in {"run", "validate-config"}:
             config.ctp.validate()
         if args.command == "run" or (args.command == "validate-config" and args.check_credentials):
@@ -131,6 +164,12 @@ def main(argv=None):
             finally:
                 for kind, handler in old_handlers.items():
                     signal.signal(kind, handler)
+        elif args.command == "request-stop":
+            state_path = config.paths.state / "status.json"
+            if state_path.is_file():
+                state = json.loads(state_path.read_text(encoding="utf-8"))
+                if state["state"] in {"running", "starting"}:
+                    write_json(state_path.with_name("stop-request.json"), {"run_id": state["run_id"]})
         elif args.command == "validate-config":
             _print(dict(valid=True, paths=vars(config.paths)))
         elif args.command == "status":
