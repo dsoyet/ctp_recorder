@@ -197,7 +197,7 @@ function Start-Recorder {
     $oldStatus = Read-Json $statusFile
     $oldRun = if ($oldStatus) { $oldStatus.run_id }
     Start-Service $service
-    for ($i = 0; $i -lt 30; $i++) {
+    for ($i = 0; $i -lt 180; $i++) {
         if ((Get-Service $service).Status -eq 'Running') {
             try { $snap = Read-Json $statusFile } catch { $snap = $null }
             if ($snap -and $snap.run_id -ne $oldRun -and $snap.state -eq 'running') { return }
@@ -265,10 +265,14 @@ function Install-Release {
         Invoke-Native $uv @('venv','--clear','--python',$pythonVersion,$runtime) | Out-Null
         $python = Join-Path $runtime 'Scripts\python.exe'
         $req = Join-Path $PSScriptRoot '..\windows-requirements.txt'
-        $pip = @('pip','sync','--require-hashes','--only-binary',':all:','--python',$python,$req)
+        # Hardlinks inherit the private cache file's ACL on NTFS. Copy the wheels into the service's venv.
+        $pip = @('pip','sync','--require-hashes','--only-binary',':all:','--link-mode','copy',
+            '--python',$python,$req)
         if ($WheelDirectory) { $pip += @('--no-index','--find-links',$WheelDirectory) }
         Invoke-Native $uv $pip | Out-Null
-        Push-Location -LiteralPath $state
+        $importDir = Join-Path $state 'vnpy'
+        New-Item -ItemType Directory -Path (Join-Path $importDir '.vntrader') -Force | Out-Null
+        Push-Location -LiteralPath $importDir
         try {
             $versions = Invoke-Native $python @('-c',
                 "import json, platform, importlib.metadata as m; from vnpy_ctp import CtpGateway; print(json.dumps(dict(python=platform.python_version(),vnpy=m.version('vnpy'),vnpy_ctp=m.version('vnpy-ctp'))))")
