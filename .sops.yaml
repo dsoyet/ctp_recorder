@@ -1,3 +1,3 @@
 creation_rules:
   - path_regex: ^secrets[/\\]cs34-ctp\.json$
-    age: age12msyf655uft3k9v4y4xsj2kz9we6du0zv98kdk89a7lp8y8jw5kqgw4h9m,age1gn9rdmwjqegcpk4v2r5vll0fyfaf4knzdvuy8krjeqdypn3vcsxspfxnxd
+    age: age1gn9rdmwjqegcpk4v2r5vll0fyfaf4knzdvuy8krjeqdypn3vcsxspfxnxd

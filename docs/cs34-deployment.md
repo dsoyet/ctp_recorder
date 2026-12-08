@@ -9,13 +9,15 @@
 
 ## 凭据
 
-`.sops.yaml` 只为管理员和 CS34 授权。`secrets/cs34-ctp.json` 是录制器专用 SOPS
-二进制 JSON 密文。需要更新时，在已授权的本地环境下提供管理员 age 身份，
-通过 `scripts/convert_ctp_secret.py --sops <sops.exe> --source <Trading Server SOPS JSON>`
-仅转换录制器所需字段。脚本拒绝覆盖已有文件。部署管理员用 CS34 既有的
+`.sops.yaml` 仅列出 CS34 的机器公钥。`secrets/cs34-ctp.json` 是录制器专用 SOPS
+二进制 JSON 密文。转换时在已授权的控制端将源机器和 CS34 对应的 Share Vault
+备份限定在受控子进程中，使用
+`scripts/convert_ctp_secret.py --sops <sops.exe> --source <Trading Server SOPS JSON>`
+转换录制器所需字段，再用 CS34 身份验收结果。脚本拒绝覆盖已有文件。部署管理员用 CS34 既有的
 `%ProgramData%\sops\age\keys.txt` 解开 SOPS 密文，在内存中转换为受本机 DPAPI
 保护的副本。副本目录只授予系统、管理员和录制服务账号访问，服务通过匿名管道读取
 解密结果。机器级 age 私钥的 ACL 保持原样。服务启动日志和参数中没有凭据值。
+Share Vault Service Account Token 由控制端保管，部署和启动使用 CS34 本机身份。
 
 ## 安装和升级
 
