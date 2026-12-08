@@ -13,3 +13,5 @@ credentials*
 config.toml
 market-data/
 .vntrader/
+.duckdb/
+runtime/

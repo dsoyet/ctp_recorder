@@ -185,7 +185,7 @@ def test_service_stops_flushes_and_writes_status_and_report(tmp_path):
     assert state["subscriptions"]["acknowledged"] == 2
     assert state["subscriptions"]["awaiting_first_tick"] == 1
     data = config.paths.data
-    assert len(list_instruments(data / "raw" / "ctp", "2026-12-07")) == 2
+    assert len(list_instruments(data / "raw" / "ctp", "2026-12-07", state=config.paths.state)) == 2
     assert (data / "reports" / "2026-12-07.json").exists()
 
 
@@ -207,6 +207,8 @@ with socket.socket() as front:
     config = Config(Paths(root / "data", root / "state", root / "log"),
                     ctp=Ctp(md_front=url, td_front=url, broker_id="9999", production=False))
     gateway = open_gateway(config, Intake(10, "run"), lambda event: None)
+    from vnpy.trader import utility
+    assert utility.TEMP_DIR == root / "state" / "vnpy" / ".vntrader"
     gateway.start()
     time.sleep(0.3)
     gateway.close()

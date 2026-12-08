@@ -191,13 +191,14 @@ def main(argv=None):
             _print(state)
         elif args.command == "list-instruments":
             known = dates(raw, "instruments") - {"_unknown"}
-            _print(list_instruments(raw, args.date or max(known, default="_unknown")))
+            _print(list_instruments(raw, args.date or max(known, default="_unknown"),
+                                    state=config.paths.state))
         elif args.command == "inspect-data":
-            _print(inspect(raw, args.date))
+            _print(inspect(raw, args.date, state=config.paths.state))
         elif args.command == "report":
             known = (dates(raw) | dates(raw, "instruments")) - {"_unknown"}
             day = args.date or max(known, default="_unknown")
-            _print(report(config.paths.data, day, scratch=config.paths.state / "duckdb-temp"))
+            _print(report(config.paths.data, day, state=config.paths.state))
     except Exception as exc:
         if args.command == "run":
             LOG.error("recorder_failed", extra={"detail": {"error_type": type(exc).__name__}})

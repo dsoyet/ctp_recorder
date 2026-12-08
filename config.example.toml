@@ -10,8 +10,9 @@ password_env = "CTP_PASSWORD"
 auth_env = "CTP_AUTH_CODE"
 
 [paths]
+# Local checkout. Replace this setting with the service state directory for production.
+state = "runtime/state"
 # data = "/srv/ctp-recorder/market-data"
-# state = "/var/lib/ctp-recorder"
 # log = "/var/log/ctp-recorder"
 
 [discovery]

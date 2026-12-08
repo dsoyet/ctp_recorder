@@ -520,7 +520,7 @@ def _record(controller, stop, store, controls):
                         job_day = min(eligible)
                         dirty.remove(job_day)
                         future = reports.submit(
-                            report, paths.data, job_day, scratch=paths.state / "duckdb-temp"
+                            report, paths.data, job_day, state=paths.state
                         )
                 intake.changed.wait(0.05)
                 intake.changed.clear()
@@ -567,7 +567,7 @@ def _record(controller, stop, store, controls):
                 days = dirty | ({job_day} if future and future.exception() else set())
                 for day in sorted(days):
                     try:
-                        report(paths.data, day, scratch=paths.state / "duckdb-temp")
+                        report(paths.data, day, state=paths.state)
                     except Exception as exc:
                         journal("report_failed", trading_date=day, error_type=type(exc).__name__)
                         LOG.error(

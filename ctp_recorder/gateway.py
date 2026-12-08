@@ -9,12 +9,17 @@ CONTROL_EVENT = "ctpRecorderControl"
 
 def open_gateway(config, intake, receive_control):
     # vn.py chooses its utility directory at import time using the current directory.
-    workdir = config.paths.state / "vnpy"
+    workdir = (config.paths.state / "vnpy").resolve()
     (workdir / ".vntrader").mkdir(parents=True, exist_ok=True)
     previous = os.getcwd()
     try:
         os.chdir(workdir)
         from vnpy.event import Event, EventEngine
+        from vnpy.trader import utility
+
+        # Embedded callers may already have imported vn.py for another runtime.
+        utility.TRADER_DIR = workdir
+        utility.TEMP_DIR = utility.TRADER_DIR / ".vntrader"
         from vnpy_ctp.gateway.ctp_gateway import CtpMdApi, CtpTdApi
     finally:
         os.chdir(previous)

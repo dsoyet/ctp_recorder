@@ -8,7 +8,7 @@ import pyarrow.parquet as pq
 import pytest
 
 from ctp_recorder.config import Storage
-from ctp_recorder.reporting import inspect, report
+from ctp_recorder.reporting import _connect, inspect, report
 from ctp_recorder.schema import CHINA, TICK
 from ctp_recorder.storage import Intake, ParquetStore, Writer
 
@@ -23,6 +23,26 @@ RAW = {
     "UpdateMillisec": 1,
 }
 SETTINGS = Storage(batch_rows=5, min_free_gib=0, warn_free_gib=0)
+
+
+def test_duckdb_runtime_directories_follow_application_state(tmp_path):
+    import duckdb
+
+    state = tmp_path / "state"
+    extensions = str(state / "duckdb-extensions")
+    with _connect(state) as connection:
+        if int(duckdb.__version__.split(".", 1)[0]) >= 2:
+            assert connection.execute("SELECT current_setting('extension_directories')").fetchone() == (
+                [extensions],
+            )
+        else:
+            assert connection.execute("SELECT current_setting('extension_directory')").fetchone() == (
+                extensions,
+            )
+        assert connection.execute(
+            "SELECT current_setting('secret_directory'), current_setting('temp_directory')"
+        ).fetchone() == (str(state / "duckdb-secrets"), str(state / "duckdb-temp"))
+    assert (state / "duckdb-extensions").is_dir()
 
 
 def test_batches_keep_duplicates_order_and_raw_schema(tmp_path):
@@ -41,8 +61,8 @@ def test_batches_keep_duplicates_order_and_raw_schema(tmp_path):
     assert all(
         pq.ParquetFile(path).metadata.row_group(0).column(0).compression == "ZSTD" for path in paths
     )
-    assert inspect(store.raw, DAY)["ticks"] == 11
-    result = report(tmp_path, DAY)
+    assert inspect(store.raw, DAY, state=tmp_path / "state")["ticks"] == 11
+    result = report(tmp_path, DAY, state=tmp_path / "state")
     row = next(item for item in result["groups"] if item["level"] == "instrument")
     assert (row["ticks"], row["duplicate_timestamps"], row["out_of_order_timestamps"]) == (11, 9, 1)
     assert row["containing_file_bytes"] == result["file_bytes"]
@@ -102,7 +122,7 @@ store.write("ticks", dict(zip(("exchange", "trading_date"), key)), [row], "crash
     events = []
     store.recover(lambda name, **kw: events.append((name, kw)))
     assert set(name for name, _ in events) == {"recovered_parquet", "incomplete_parquet"}
-    assert inspect(store.raw, DAY)["ticks"] == 1
+    assert inspect(store.raw, DAY, state=tmp_path / "state")["ticks"] == 1
     assert len(list((tmp_path / "quarantine").rglob("*.incomplete"))) == 1
     store.recover(lambda *_args, **_kw: pytest.fail("recovery must be idempotent"))
 

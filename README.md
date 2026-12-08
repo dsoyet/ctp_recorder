@@ -21,6 +21,11 @@ cp config.example.toml ./config.toml
 
 没有指定 `--config` 时，CLI 使用下表的默认配置。TOML 内的相对路径以配置文件所在目录解析。示例中的 100 GiB 告警和 20 GiB 停止阈值适合大容量录制盘，可按目标数据卷容量调整。
 
+项目内复制的示例配置使用 `runtime/state`。录制器在导入 vn.py 前创建
+`runtime/state/vnpy/.vntrader` 并切换至其父目录。查询和报告显式将 DuckDB 扩展、
+溢写临时文件和持久化密钥目录设为状态目录下的 `duckdb-extensions`、`duckdb-temp`
+和 `duckdb-secrets`。修改已有配置前，请保留原状态目录及其中仍需使用的文件。
+
 | 用途 | Linux 用户进程 | Windows 用户进程 |
 | --- | --- | --- |
 | 配置 | `${XDG_CONFIG_HOME:-~/.config}/ctp-recorder/config.toml` | `%APPDATA%\ctp-recorder\config.toml` |
@@ -34,7 +39,8 @@ Linux 的 XDG 值需要是绝对路径。macOS 离线工具使用 `~/Library/App
 
 先安装 CPython 3.13，将代码和虚拟环境部署到 `/opt/ctp-recorder`。创建无登录权限的 `ctp-recorder` 系统账户，并在数据卷上创建可由该账户读写的 `/srv/ctp-recorder/market-data`。systemd 会创建 `/var/lib/ctp-recorder` 和 `/var/log/ctp-recorder`。
 
-将示例配置安装到 `/etc/ctp-recorder/config.toml`，使服务账户可读，并启用其中的三条 `[paths]` 示例。将环境变量放入 root 所有、权限为 `0600` 的 `/etc/ctp-recorder/credentials.env`，采用 systemd `EnvironmentFile` 的 `KEY=value` 格式。若改变数据盘路径，同步修改服务单元的 `ReadWritePaths`。
+将示例配置安装到 `/etc/ctp-recorder/config.toml`，使服务账户可读。把 `[paths]` 中的
+`state` 改为 `/var/lib/ctp-recorder`，并启用 `data` 和 `log` 的绝对路径示例。将环境变量放入 root 所有、权限为 `0600` 的 `/etc/ctp-recorder/credentials.env`，采用 systemd `EnvironmentFile` 的 `KEY=value` 格式。若改变数据盘路径，同步修改服务单元的 `ReadWritePaths`。
 
 ```bash
 sudo install -m 0644 deploy/ctp-recorder.service /etc/systemd/system/ctp-recorder.service

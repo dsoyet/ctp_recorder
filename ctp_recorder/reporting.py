@@ -2,12 +2,14 @@
 
 import json
 from collections import defaultdict
+from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import unquote
 
 import duckdb
 
+from .config import default_paths
 from .schema import CHINA
 from .storage import write_json
 
@@ -43,11 +45,29 @@ def _reader(connection, paths):
     connection.read_parquet(paths, hive_partitioning=False, filename=True).create_view("source")
 
 
-def inspect(raw, day):
+@contextmanager
+def _connect(state, **options):
+    state = default_paths().state if state is None else Path(state).resolve()
+    extensions = state / "duckdb-extensions"
+    extensions.mkdir(parents=True, exist_ok=True)
+    if int(duckdb.__version__.split(".", 1)[0]) >= 2:
+        options["extension_directories"] = [str(extensions)]
+    else:
+        options["extension_directory"] = str(extensions)
+    options.setdefault("temp_directory", str(state / "duckdb-temp"))
+    secrets = str(state / "duckdb-secrets")
+    options["secret_directory"] = secrets
+    with duckdb.connect(config=options) as connection:
+        # DuckDB 1.4.1 requires SET to update the persistent secret store.
+        connection.execute("SET secret_directory = ?", [secrets])
+        yield connection
+
+
+def inspect(raw, day, *, state=None):
     paths = files(raw, "ticks", day)
     if not paths:
         return dict(files=0, ticks=0, bytes=0, instruments=0)
-    with duckdb.connect(config={"threads": 2}) as connection:
+    with _connect(state, threads=2) as connection:
         _reader(connection, paths)
         result = rows(
             connection.execute("""
@@ -59,11 +79,11 @@ def inspect(raw, day):
     return dict(result, files=len(paths), bytes=sum(Path(path).stat().st_size for path in paths))
 
 
-def list_instruments(raw, day):
+def list_instruments(raw, day, *, state=None):
     paths = files(raw, "instruments", day)
     if not paths:
         return []
-    with duckdb.connect(config={"threads": 2}) as connection:
+    with _connect(state, threads=2) as connection:
         _reader(connection, paths)
         return rows(
             connection.execute("""
@@ -198,7 +218,7 @@ ORDER BY exchange, product NULLS FIRST, instrument NULLS FIRST
 """
 
 
-def report(root, day, *, scratch=None):
+def report(root, day, *, scratch=None, state=None):
     raw = root / "raw" / "ctp"
     paths = files(raw, "ticks", day)
     sizes = [(path, Path(path).stat().st_size) for path in paths]
@@ -207,7 +227,7 @@ def report(root, day, *, scratch=None):
         options = {"threads": 2, "memory_limit": "2GB", "TimeZone": "Asia/Shanghai"}
         if scratch:
             options["temp_directory"] = str(scratch)
-        with duckdb.connect(config=options) as connection:
+        with _connect(state, **options) as connection:
             _reader(connection, paths)
             connection.execute("CREATE TEMP TABLE file_sizes (filename VARCHAR, bytes BIGINT)")
             import pyarrow as pa
