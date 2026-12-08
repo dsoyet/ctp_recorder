@@ -99,6 +99,8 @@ class Subscriptions:
             desired=len(self.desired),
             acknowledged=counts["acknowledged"],
             pending=counts["pending"] + counts["queued"],
+            queued=counts["queued"],
+            pending_ack=counts["pending"],
             failed=counts["failed"],
             awaiting_first_tick=sum(
                 row["state"] == "acknowledged" and not row["seen_tick"] for row in detail.values()

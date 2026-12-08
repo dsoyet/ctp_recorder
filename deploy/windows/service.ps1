@@ -171,7 +171,7 @@ function Write-ServiceXml {
   <executable>$exe</executable>
   <arguments>-NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$script&quot;</arguments>
   <stopexecutable>$exe</stopexecutable>
-  <stoparguments>-NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$script&quot; -Command request-stop</stoparguments>
+  <stoparguments>-NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$script&quot; -RequestStop</stoparguments>
   <workingdirectory>$work</workingdirectory>
   <logpath>$logPath</logpath>
   <log mode="roll-by-size"><sizeThreshold>10240</sizeThreshold><keepFiles>5</keepFiles></log>
@@ -319,6 +319,10 @@ function Install-Release {
     $wasRunning = (Get-Service $service).Status -eq 'Running'
     Stop-Recorder
     try {
+        if ($oldService) {
+            Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'run.ps1') -Destination $bootstrap -Force
+            Write-ServiceXml
+        }
         Set-Active $plan
         if ($StageOnly) {
             Invoke-Native 'sc.exe' @('config',$service,'start=','demand') | Out-Null

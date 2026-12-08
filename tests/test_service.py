@@ -77,7 +77,10 @@ def test_initial_discovery_refresh_expiry_and_md_reconnect(tmp_path):
     controller.handle(("front", 5, "md", False, 4097), 5)
     controller.handle(("front", 8, "md", True, 0), 8)
     controller.pump(8)
-    controller.handle(("login", 9, "md", controller.connections["md"].request, 0, DAY), 9)
+    controller.handle(("login", 9, "td", 0, 63, DAY), 9)
+    controller.handle(("login", 9, "md", 0, 0, DAY), 9)
+    assert controller.connections["md"].ready
+    assert controller.connections["td"].ready
     cursor = len(calls)
     controller.pump(9)
     assert set(calls[cursor:]) == {

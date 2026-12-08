@@ -130,7 +130,14 @@ class Controller:
 
     def _handshake_reply(self, ns, now, side, reqid, action, code, day=None):
         link = self.connections[side]
-        if link.request != reqid or link.action != action or not link.online:
+        # Some live MD fronts reply to login with request ID 0. MD has one pending login.
+        unnumbered_md_login = side == "md" and action == "login" and reqid == 0
+        if (
+            not link.online
+            or link.request is None
+            or link.action != action
+            or (link.request != reqid and not unnumbered_md_login)
+        ):
             return
         link.request = None
         if code:
