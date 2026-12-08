@@ -169,7 +169,7 @@ function Write-ServiceXml {
   <name>CTP Market Data Recorder</name>
   <description>Headless read-only CTP market data recorder</description>
   <executable>$exe</executable>
-  <arguments>-NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$script&quot;</arguments>
+  <startarguments>-NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$script&quot;</startarguments>
   <stopexecutable>$exe</stopexecutable>
   <stoparguments>-NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$script&quot; -RequestStop</stoparguments>
   <workingdirectory>$work</workingdirectory>
@@ -208,9 +208,17 @@ function Start-Recorder {
 }
 
 function Stop-Recorder {
-    if ((Get-Service $service -ErrorAction SilentlyContinue).Status -eq 'Running') {
-        Stop-Service $service
-        (Get-Service $service).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(185))
+    $instance = Get-Service $service -ErrorAction SilentlyContinue
+    if ($instance.Status -eq 'Running') {
+        $instance.Stop()
+        try {
+            $instance.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(20))
+        } catch [ServiceProcess.TimeoutException] {
+            # Recover a stop initiated by a previously installed wrapper configuration.
+            Invoke-Native $ps @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',
+                (Join-Path $PSScriptRoot 'run.ps1'),'-RequestStop') | Out-Null
+            $instance.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(165))
+        }
     }
 }
 
